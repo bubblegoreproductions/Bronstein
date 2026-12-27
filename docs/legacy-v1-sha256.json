@@ -1,0 +1,12 @@
+{
+  "bronstein.sh": "b83abb917020b4815135d773b8882074546082c401edbd10bf7d290310e14664",
+  "AGENTS.md": "72c167fb36eee6bb21f4b30bb9ec3c801b168638ec7ef8c274d77d42003ea90f",
+  "run.py": "c36356169b7faf4e8f8002976e181ab1b89d534b52b8bc5258a36245830c53ae",
+  ".gitignore": "8ea3eacf633762b4823750bfd0faf3f9d2c4dc8ef1f874de68db5852503cf007",
+  "requirements-transcription.txt": "1113187fe467544bb3b347b4ce60bfda218a7504b7ab8b6ecf0f1e801b2e65b0",
+  "README.md": "27f076daf21984d50bd5cebebb5dfcc66b9c2ac51a71818e88d8ad9908c910f7",
+  "bronstein/engine.py": "43da85aa4a7616d8855a39267db51cec8fe1e39b862c640fe91953c4fe103c69",
+  "bronstein/cli.py": "70dc75438585350bb5d45da5a6330133a3f7db3960b69eabc0b757c6fdb9aad9",
+  "bronstein/__init__.py": "836668aa60d97bbe337a6538e3bfd0db0c1a7e18ab7eaebe600c8996a7990b70",
+  "tests/test_engine.py": "cff0cd28af91ffb20e693414c3b8b400fa67c4f62e1616b7f38363716c4f27db"
+}

@@ -1,0 +1,29 @@
+# Runtime state and models never belong in the application checkout.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.sqlite*
+*.db
+.env
+.env.*
+*.log
+bronstein.local.json
+# Exclude project/media data even if the repo is unintentionally widened.
+01_PROJECTS/
+02_SHARED_ASSETS/
+03_MEDIA_INDEX/
+04_EXPORTS/
+05_ARCHIVE/
+06_TEMP_CACHE/
+07_LOGS/
+Models/
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.m4a
+*.mp3
+*.flac
+*.srt
+*.partial

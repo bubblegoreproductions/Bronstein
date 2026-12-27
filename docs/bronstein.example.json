@@ -1,0 +1,5 @@
+{
+  "model_dir": "00_SYSTEM/Models/whisper-local",
+  "device": "cpu",
+  "compute_type": "int8"
+}
