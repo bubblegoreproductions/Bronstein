@@ -57,6 +57,9 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="Check runtime and dependencies without installing anything")
     sub.add_parser("projects", help="List initialized processing projects")
+    chat = sub.add_parser("chat", help="Local color-coded Ollama conversation on the external drive")
+    chat.add_argument("--new", action="store_true", help="Start a fresh conversation without deleting history")
+    chat.add_argument("--no-color", action="store_true", help="Disable ANSI response color")
     init = sub.add_parser("init", help="Create a project with standard folders")
     init.add_argument("project")
     ingest = sub.add_parser("ingest", help="Index original media; does not copy or modify it")
@@ -103,6 +106,9 @@ def main(argv=None):
     args = parser().parse_args(argv)
     root = args.root.expanduser().resolve()
     try:
+        if args.command == "chat":
+            from .chat import chat
+            return chat(root, new=args.new, no_color=args.no_color)
         if args.command == "doctor":
             config = settings(root)
             model = resolve_model(root, config.get("model_dir"))

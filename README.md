@@ -51,6 +51,47 @@ python3 -m venv 00_SYSTEM/Application/.venv
 
 The sample configuration and editorial profile reference are under `docs/`. A config file belongs in `00_SYSTEM/Configuration/bronstein.local.json`, not in Git. Without a valid model, transcription is skipped or its stage reports an error; other completed processing remains cached. Actual speech-model performance must be verified on the target hardware.
 
+## Local companion chat
+
+With Ollama already running locally at `127.0.0.1:11434` and the
+`qwen3-vl:4b-instruct` model already installed, run from the BRONSTEIN root:
+
+```bash
+./00_SYSTEM/Application/bronstein.sh chat
+```
+
+User input uses the terminal's normal color and model answers are light green.
+No speaker names are printed. No additional Python dependencies are required.
+The latest conversation resumes by default; use `chat --new` or `/new` to
+start another one without removing old conversations. `/help` lists chat commands.
+
+Chat requires `01_PROJECTS` to resolve to its existing mounted external media
+volume below `/Volumes`. It creates `Chat/History/` and `Chat/settings.json`
+beside the external `01_PROJECTS` folder, not in the Git checkout. Every sent
+prompt and returned answer is logged in timestamped JSONL files, including
+repeated answers and interrupted-request status. An unavailable external drive
+stops chat rather than falling back to the internal disk. Prior conversations in
+the separate Ollama CLI are not imported. Logs are local files, not encrypted
+by this app; protect the drive and its backups appropriately.
+
+Settings are persistent: Bronstein's artistic-collaborator system instruction,
+temperature 0.5, repetition penalty 1.2, repeat lookback 256 tokens, 120 maximum
+generated tokens and 4096 context tokens. `/temperature 0.6` saves a different
+temperature; the identity can be adjusted in the external settings JSON.
+Recent complete non-repeating exchanges are passed within a conservative context
+budget; the full archive is kept but is not the model's unlimited active memory.
+The model response is bounded to a single request (90-second client deadline,
+no automatic retries), then checked for repeated text before color display.
+The raw returned answer is preserved locally. Ctrl-C interrupts the client.
+
+Commands include `/sessions`, `/resume FILENAME`, `/history`, `/new`,
+`/temperature N`, `/load PATH` (explicit small UTF-8 text reference under
+01_PROJECTS or 02_SHARED_ASSETS) and `/bye`. The chat has no tools or shell
+execution, does not read project files unless explicitly selected, and
+communicates only with Ollama on loopback, not a cloud endpoint. It does
+not automatically start Ollama or download a model. This chat is independent
+of the processing engine; it does not yet perform semantic footage analysis.
+
 ## Tests
 
 ```bash
@@ -58,6 +99,6 @@ cd 00_SYSTEM/Application
 python3 -m unittest discover -s tests -v
 ```
 
-The synthetic integration test exercises source deduplication, proxying, audio-only and silent-video inputs, known cuts, cache reuse, missing-proxy regeneration, candidate ranking, review generation, approval, rough-cut duration, original hash preservation and offline source failure. Initial tests ran using Linux and FFmpeg. Target Mac validation and real-model testing are pending.
+The synthetic integration test exercises source deduplication, proxying, audio-only and silent-video inputs, known cuts, cache reuse, missing-proxy regeneration, candidate ranking, review generation, approval, rough-cut duration, original hash preservation and offline source failure. Initial tests ran using Linux and FFmpeg. Chat tests cover a simulated local Ollama API, response limits, external-storage enforcement, persistent settings, history and repetition handling. Real chat-model testing on the target Mac is still required.
 
 Timeline JSON and CSV contain source-relative seconds; native NLE export and frame-accurate VFR/timecode conform are future work. No automatic music or third-party services are added.
