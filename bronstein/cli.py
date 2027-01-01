@@ -93,6 +93,38 @@ def parser():
     approve.add_argument("run_id")
     approve.add_argument("ids", nargs="*")
     approve.add_argument("--all", action="store_true", help="Explicitly approve all candidates in ranked order")
+    desk = sub.add_parser("desk", help="Show or create a desk: settings, house rules and rulings for one department or client")
+    desk.add_argument("name")
+    desk.add_argument("--create", action="store_true")
+    def editor_options(command):
+        command.add_argument("--desk", default="default", help="Which desk's settings and taste to use")
+        command.add_argument("--brief", default="", help="What to look for, in plain words")
+        command.add_argument("--clips", type=positive, help="How many clips to suggest this time")
+        command.add_argument("--editor", choices=["local", "claude", "signals"], default="local")
+        command.add_argument("--share-with-claude", action="store_true",
+                             help="Approve sending this run's transcript excerpts and stills to Claude")
+        command.add_argument("--frames", choices=["auto", "0", "1", "2", "3", "4"], default="auto", help="Stills per moment")
+        command.add_argument("--again", action="store_true", help="Repeat an identical earlier run")
+    weekly = sub.add_parser("weekly", help="One long video in, a clip review page out")
+    weekly.add_argument("project")
+    weekly.add_argument("video", type=Path)
+    editor_options(weekly)
+    propose = sub.add_parser("propose", help="Ask an editor for clips from footage already processed")
+    propose.add_argument("project")
+    propose.add_argument("--only", help="Limit to an asset ID prefix")
+    editor_options(propose)
+    decide = sub.add_parser("decide", help="Check Claude's decision file and build the review page")
+    decide.add_argument("project")
+    decide.add_argument("run_id")
+    decide.add_argument("--file", type=Path)
+    compare = sub.add_parser("compare", help="Blind review of two editors' picks for the same brief")
+    compare.add_argument("project")
+    compare.add_argument("first")
+    compare.add_argument("second")
+    finish = sub.add_parser("finish", help="Render a downloaded review: clips, captions, covers, draft posting plan")
+    finish.add_argument("project")
+    finish.add_argument("review", type=Path)
+    finish.add_argument("--start-date", help="First posting date, like 2027-01-15 (default: tomorrow)")
     rough = sub.add_parser("roughcut", help="Render a previously approved selection from originals")
     rough.add_argument("project")
     rough.add_argument("selection", type=Path)
@@ -100,6 +132,38 @@ def parser():
     rough.add_argument("--height", type=positive, default=720)
     rough.add_argument("--fps", type=positive, default=30)
     return p
+
+
+def suggest(root, project, args):
+    """weekly = ingest + process + propose for one file. Each finished step is cached, so rerunning resumes."""
+    from .desk import Desk
+    from .editor import propose
+    desk = Desk(root, args.desk)
+    if args.clips:
+        desk.settings = desk.check({**desk.settings, "clips": args.clips, "pool": max(desk.settings["pool"], args.clips)})
+    if args.editor == "claude" and not args.share_with_claude:
+        propose(project, desk, seat="claude")  # explains the approval before any long processing starts
+    only = getattr(args, "only", None)
+    if args.command == "weekly":
+        video = args.video.expanduser()
+        if not video.is_file() or video.suffix.lower() not in e.EXTENSIONS:
+            raise e.EngineError(f"Not a readable video or audio file: {video}")
+        if e.ingest(project, [video])["errors"]:
+            raise e.EngineError("The video could not be indexed. See the message above.")
+        with e.connect(project) as con:
+            row = con.execute("SELECT asset_id FROM sources WHERE locator=?", (e.locator(project, video.resolve()),)).fetchone()
+        if not row:
+            raise e.EngineError("That file sits in a generated folder. Use the original recording.")
+        only = row["asset_id"]
+        config = settings(root)
+        result = e.process(project, root, threshold=.30, model_dir=resolve_model(root, config.get("model_dir")),
+                           device=config.get("device", "cpu"), compute_type=config.get("compute_type", "int8"), only=only)
+        if result["failed"]:
+            raise e.EngineError("Processing failed. Fix the problem above and run the same command; finished steps are kept.")
+    page = propose(project, desk, seat=args.editor, brief=args.brief, only=only, frames=args.frames,
+                   share=args.share_with_claude, again=args.again)
+    print(f"{'Packet' if page.name == 'packet.json' else 'Review'}: {page}")
+    return 0
 
 
 def main(argv=None):
@@ -124,6 +188,9 @@ def main(argv=None):
                     encoders = e.command(["ffmpeg", "-hide_banner", "-encoders"])
                     data["libx264_available"] = any(" libx264 " in line for line in encoders.splitlines())
                     data["aac_available"] = any(" aac " in line for line in encoders.splitlines())
+                    from .deliver import filters
+                    data["can_burn_captions"] = "ass" in filters()
+                    data["can_draw_titles"] = "drawtext" in filters()
                     data["ffmpeg_version"] = e.command(["ffmpeg", "-version"]).splitlines()[0]
                     data["ffprobe_version"] = e.command(["ffprobe", "-version"]).splitlines()[0]
                 except (e.EngineError, OSError, IndexError) as exc:
@@ -141,6 +208,11 @@ def main(argv=None):
             return 0
         if args.command == "init":
             print(e.initialize(root, args.project))
+            return 0
+        if args.command == "desk":
+            from .desk import Desk
+            desk = Desk.create(root, args.name) if args.create else Desk(root, args.name)
+            print(json.dumps({"folder": str(desk.folder), "settings": desk.settings, "scoreboard": desk.scoreboard()}, indent=2))
             return 0
         project = e.project_path(root, args.project)
         if not (project / "05_FOOTAGE_INDEX" / "bronstein.sqlite3").is_file():
@@ -187,6 +259,21 @@ def main(argv=None):
                     raise e.EngineError("Use candidate IDs OR --all, not both")
                 ids = [c["id"] for c in e.manifest_for(project, args.run_id)["candidates"]] if args.all else args.ids
                 print(e.approve(project, args.run_id, ids))
+                return 0
+            if args.command in ("weekly", "propose"):
+                return suggest(root, project, args)
+            if args.command == "decide":
+                from .editor import decide
+                print(f"Review: {decide(project, args.run_id, args.file)}")
+                return 0
+            if args.command == "compare":
+                from .editor import compare
+                print(f"Review: {compare(project, args.first, args.second)}")
+                return 0
+            if args.command == "finish":
+                from .deliver import finish, parse_date
+                start = parse_date(args.start_date) if args.start_date else None
+                print(json.dumps(finish(project, root, args.review, start_date=start), indent=2, ensure_ascii=False))
                 return 0
             if args.command == "roughcut":
                 if args.width % 2 or args.height % 2:

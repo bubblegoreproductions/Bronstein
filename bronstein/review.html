@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bronstein Review</title><style>
+:root{color-scheme:dark;--bg:#151514;--card:#1f1f1d;--line:#3b3b37;--text:#eeece4;--dim:#a8a598;--yes:#7fc48a;--best:#e8c35a;--no:#d98072}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 20px 120px}h1{font-size:28px;line-height:1.2;margin:0 0 4px;text-wrap:balance}
+.meta,.notes{color:var(--dim);font-size:14px;margin:0 0 8px}.notes{padding-left:18px}
+article{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:20px 0}
+@media(max-width:760px){article{grid-template-columns:1fr}}video,audio{width:100%;max-height:460px;background:#000;border-radius:4px}
+label{display:block;font-size:14px;color:var(--dim);margin:0 0 10px}input,textarea,select{display:block;width:100%;margin-top:4px;padding:8px 10px;font:16px/1.4 system-ui,sans-serif;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px}
+.row{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:10px}.flag{color:var(--best);font-size:14px;margin:0 0 8px}details{margin:0 0 12px;font-size:14px}summary{cursor:pointer}
+.verdict{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}button{font:600 15px system-ui,sans-serif;padding:10px;color:var(--text);background:none;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover{border-color:var(--dim)}:focus-visible{outline:2px solid var(--best);outline-offset:2px}
+[data-verdict=approve] [data-v=approve]{background:var(--yes);color:#111}[data-verdict=exceptional] [data-v=exceptional]{background:var(--best);color:#111}[data-verdict=reject] [data-v=reject]{background:var(--no);color:#111}
+footer{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 20px}footer div{max-width:1000px;margin:auto;display:flex;gap:16px;align-items:center;justify-content:space-between}
+#save{background:var(--text);color:#111;padding:10px 18px}#save:disabled{opacity:.4;cursor:default}
+</style></head><body><main><h1>{{BRIEF}}</h1><p class="meta">Chosen by: {{METHOD}}</p><ul class="notes">{{NOTES}}</ul>
+{{CARDS}}</main><footer><div><span id="count" role="status"></span><button id="save" type="button">Download review</button></div></footer>
+<script type="application/json" id="data">{{DATA}}</script><script>
+const data=JSON.parse(document.getElementById('data').textContent),cards=[...document.querySelectorAll('article')];
+const field=(c,n)=>c.querySelector(`[name=${n}]`);
+function update(){const done=cards.filter(c=>c.dataset.verdict).length;
+document.getElementById('count').textContent=`${done} of ${cards.length} reviewed`;document.getElementById('save').disabled=!done}
+for(const c of cards){const m=c.querySelector('video,audio');
+// Playback stays inside the in and out points being edited.
+m.addEventListener('loadedmetadata',()=>{m.currentTime=+field(c,'start').value});
+m.addEventListener('play',()=>{const s=+field(c,'start').value,o=+field(c,'end').value;if(m.currentTime<s-.3||m.currentTime>=o-.1)m.currentTime=s});
+m.addEventListener('timeupdate',()=>{if(!m.paused&&m.currentTime>=+field(c,'end').value)m.pause()});
+field(c,'start').addEventListener('change',()=>{m.currentTime=+field(c,'start').value});
+c.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{if(c.dataset.verdict===b.dataset.v)delete c.dataset.verdict;else c.dataset.verdict=b.dataset.v;
+c.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===c.dataset.verdict));update()}))}
+update();
+document.getElementById('save').onclick=()=>{const decisions=cards.filter(c=>c.dataset.verdict).map(c=>({id:c.dataset.id,verdict:c.dataset.verdict,
+start:+field(c,'start').value,end:+field(c,'end').value,title:field(c,'title').value,caption:field(c,'caption').value,framing:field(c,'framing').value,note:field(c,'note').value}));
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...data,decisions},null,2)],{type:'application/json'}));
+a.download=`bronstein-review-${data.run_id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+</script></body></html>

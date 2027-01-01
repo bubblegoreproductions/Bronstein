@@ -38,6 +38,17 @@ Open the printed local review HTML, approve candidates and download the selectio
 
 Originals can remain on external drives. Ingest indexes paths and hashes without copying. Duplicate content shares analysis; re-ingest a moved source to relink. Processing is resumable. Rough-cut rendering reads source media, not proxies. Candidate ranking uses measurable scene/audio/transcript signals; the free-text brief is recorded rather than interpreted as a semantic prompt. Use explicit `--keyword` terms for transcript matching. The engine cannot yet identify humor, narrative coherence, visual meaning or aesthetic quality reliably.
 
+## Clips from one long video
+
+An editor can judge footage against a written brief: a local Ollama model, or Claude through an exported packet. You review, and Bronstein renders vertical clips, captions, covers and a draft posting plan. Nothing is posted.
+
+```bash
+"$APP" weekly "TEST PROJECT" "/path/to/long-video.mov" --brief "what to look for"
+"$APP" finish "TEST PROJECT" "/path/to/bronstein-review-RUN.json"
+```
+
+See [docs/editor-seats.md](docs/editor-seats.md).
+
 ## Optional local transcription
 
 With user approval, install the stated faster-whisper dependency in an isolated environment and acquire a compatible local CTranslate2 model separately. No footage is sent to an external service by the engine. The local model must include model.bin, tokenizer.json and config.json. Example:
